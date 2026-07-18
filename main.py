@@ -37,7 +37,15 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 # al crear la base de datos. Formato: postgresql://user:pass@host/dbname
 DATABASE_URL = os.environ["DATABASE_URL"]
 
-RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+# --- Detección de plataforma de hosting ---
+# Render define RENDER_EXTERNAL_HOSTNAME automáticamente.
+# Koyeb define KOYEB_PUBLIC_DOMAIN automáticamente.
+# Si ninguna está presente, asumimos que corre localmente (modo polling).
+PUBLIC_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME") or os.environ.get(
+    "KOYEB_PUBLIC_DOMAIN"
+)
+
+# Ambas plataformas exponen el puerto correcto en la variable PORT.
 PORT = int(os.environ.get("PORT", 8080))
 
 # Número máximo de mensajes (entradas de historial) que guardamos por usuario.
@@ -198,8 +206,10 @@ def main():
     app.add_handler(CommandHandler("reset", reset))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    if RENDER_EXTERNAL_HOSTNAME:
-        webhook_url = f"https://{RENDER_EXTERNAL_HOSTNAME}/{TELEGRAM_TOKEN}"
+    if PUBLIC_HOSTNAME:
+        # PUBLIC_HOSTNAME ya trae el dominio correcto sin importar si
+        # el bot corre en Render o en Koyeb (ver detección más arriba).
+        webhook_url = f"https://{PUBLIC_HOSTNAME}/{TELEGRAM_TOKEN}"
         logger.info(f"Iniciando en modo webhook: {webhook_url}")
         app.run_webhook(
             listen="0.0.0.0",
